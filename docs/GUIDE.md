@@ -374,6 +374,12 @@ If not, the center hold restarts, the state is `NOT ALL CAMERAS · fruit not see
 
 At capture time the object check also runs on every camera's cut-out, not just the trigger's. The scan is refused if any camera reports *Unknown item*, or if all the side cameras say *another fruit*. A side camera that only says *not recognized* (a partial or dim view) is allowed. Settings are saved in `metadata.json` as `all_cameras_check`; turn the feature off with `ALL_CAMERAS_CHECK: false`. A one-camera setup (the laptop) skips it.
 
+#### Center alignment on every camera
+
+With `CENTER_ALL_CAMERAS` (on by default), the all-cameras check also checks *where* each side camera sees the fruit. Every side tile on the calibration screen always shows its own target zone: a dashed box with a crosshair at `CENTER_TARGETS.<angle>` (default the middle of that camera's picture), with a half-size of `CENTER_SIDE_TOLERANCE` (0.15). If a side camera sees the fruit outside its zone, the state is `OFF CENTER · fruit off-center in the left camera (x +22%, y -4%)`, the tile turns red ("Off-center here"), the hold restarts, and the customer sees "Move your fruit to the center". A capture where a side camera's cut-out is off-center is refused too (`angles.<angle>.center_offset` is saved for every camera).
+
+Side cameras look at the tray at an angle, so the tray's center is usually not the middle of their picture. To set them, put a fruit on the tray's center mark, read the offset on each side tile, and add it to that camera's target point. For example, "x +20%, y -5%" on the left tile means `"left": [0.70, 0.45]`.
+
 ### 6.12 Red LED removal
 
 The SGP40 board's red LED can light up a spot on the fruit, which PatchCore may score as a blemish. Before the cut-out is saved, `paintOutLedSpots` (in `detector.cpp`) looks inside the fruit's box for LED-like spots:

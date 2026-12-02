@@ -39,6 +39,7 @@ public:
         // other cameras: what yolo saw in the all-cameras check
         std::optional<CameraView> view;
         QString viewLabel;  // trigger camera's fruit, to compare with
+        QString zoneAngle;  // other cameras: draw this camera's target zone and crosshair
     };
 
     explicit PreviewWidget(QWidget* parent = nullptr);

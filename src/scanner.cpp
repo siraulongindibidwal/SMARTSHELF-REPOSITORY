@@ -144,17 +144,20 @@ QString majorityLabel(const QStringList& labels) {
     return votes >= 2 ? best : QString();
 }
 
-CenterCheck centerOffset(const Box& box, const cv::Size& frameSize) {
+CenterCheck centerOffset(const Box& box, const cv::Size& frameSize, const QString& angle) {
     const Config& c = config();
     CenterCheck check;
     check.valid = frameSize.width > 0 && frameSize.height > 0;
     check.frameSize = frameSize;
     check.box = box;
+    check.angle = angle;
     if (!check.valid) return check;
+    const auto target = c.centerTargetFor(angle);
+    const double tolerance = c.centerToleranceFor(angle);
     const double cx = (box[0] + box[2]) / 2.0, cy = (box[1] + box[3]) / 2.0;
-    check.dx = cx / frameSize.width - c.centerTargetX;
-    check.dy = cy / frameSize.height - c.centerTargetY;
-    check.inside = std::abs(check.dx) <= c.centerTolerance && std::abs(check.dy) <= c.centerTolerance;
+    check.dx = cx / frameSize.width - target[0];
+    check.dy = cy / frameSize.height - target[1];
+    check.inside = std::abs(check.dx) <= tolerance && std::abs(check.dy) <= tolerance;
     return check;
 }
 
@@ -196,7 +199,7 @@ CamerasCheck Scanner::checkOtherCameras(const QString& triggerAngle, const QStri
     check.valid = true;
     check.at = monotonic();
     check.label = label;
-    QStringList missing, otherFruit;
+    QStringList missing, otherFruit, offCenter;
     int agree = 1;  // the trigger camera
     int total = 1;
     for (const auto& [angle, snap] : availableFrames()) {
@@ -210,6 +213,11 @@ CamerasCheck Scanner::checkOtherCameras(const QString& triggerAngle, const QStri
             view.label = selected->label;
             view.confidence = selected->confidence;
             view.box = detected.detections[selected->index].box;
+            view.center = centerOffset(view.box, view.frameSize, angle);
+            view.center.confident = true;
+            if (!view.center.inside)
+                offCenter << QStringLiteral("%1 camera (x %2, y %3)").arg(angle, signedPercent(view.center.dx),
+                                                                          signedPercent(view.center.dy));
             if (selected->label == label) ++agree;
             else otherFruit << QStringLiteral("%1 sees %2").arg(angle, selected->label);
         } else {
@@ -224,6 +232,10 @@ CamerasCheck Scanner::checkOtherCameras(const QString& triggerAngle, const QStri
                                                                            missing.size() > 1 ? QStringLiteral("s") : QString());
     else if (2 * agree <= total)
         check.problem = QStringLiteral("cameras disagree on the fruit (%1)").arg(otherFruit.join(QStringLiteral(", ")));
+    else if (c.centerGateEnabled && c.centerAllCameras && !offCenter.isEmpty()) {
+        check.problem = QStringLiteral("off-center in the %1").arg(offCenter.join(QStringLiteral(" and ")));
+        check.offCenter = true;
+    }
     check.ok = check.problem.isEmpty();
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -330,7 +342,7 @@ QString Scanner::captureState() const {
         const CamerasCheck cams = camerasCheck();
         if (center.valid && center.confident && (center.inside || !config().centerGateEnabled) && cams.valid &&
             !cams.ok)
-            return QStringLiteral("NOT_ALL_CAMERAS");
+            return cams.offCenter ? QStringLiteral("OFF_CENTER") : QStringLiteral("NOT_ALL_CAMERAS");
     }
     if (config().centerGateEnabled) {
         // fruit on the tray but not centred yet, no countdown
@@ -551,6 +563,7 @@ void Scanner::capture(const QString& reason, CaptureOutcome& outcome) {
     std::map<QString, cv::Mat> crops;
     QStringList labels;
     std::optional<CenterCheck> triggerCenter;  // where the fruit was in the trigger frame
+    QStringList sideOffCenter;                 // other cameras that saw it outside their own zone
     std::optional<ObjectVerdict> triggerObject;  // object check of the trigger crop
     std::map<QString, ObjectVerdict> sideObjects;  // ...and of the side camera crops
     metadata[QStringLiteral("center_gate")] =
@@ -558,7 +571,17 @@ void Scanner::capture(const QString& reason, CaptureOutcome& outcome) {
                     {QStringLiteral("angle"), c.triggerAngle},
                     {QStringLiteral("tolerance"), c.centerTolerance},
                     {QStringLiteral("hold_s"), c.centerHoldSeconds},
-                    {QStringLiteral("target"), QJsonArray{c.centerTargetX, c.centerTargetY}}};
+                    {QStringLiteral("target"), QJsonArray{c.centerTargetX, c.centerTargetY}},
+                    {QStringLiteral("all_cameras"), c.centerAllCameras},
+                    {QStringLiteral("side_tolerance"), c.centerSideTolerance},
+                    {QStringLiteral("targets"), [&] {
+                         QJsonObject o;
+                         for (const auto& [angle, unused] : snapshots) {
+                             const auto t = c.centerTargetFor(angle);
+                             o.insert(angle, QJsonArray{t[0], t[1]});
+                         }
+                         return o;
+                     }()}};
     metadata[QStringLiteral("object_check")] =
         QJsonObject{{QStringLiteral("enabled"), objectCheckActive()},
                     {QStringLiteral("min_similarity"), c.objectMinSimilarity},
@@ -651,13 +674,18 @@ void Scanner::capture(const QString& reason, CaptureOutcome& outcome) {
                 cropNames[angle] = name;
                 info[QStringLiteral("label")] = selected->label;
                 info[QStringLiteral("confidence")] = selected->confidence;
-                if (angle == c.triggerAngle) {
-                    const CenterCheck center = centerOffset(result.detections[selected->index].box, result.frameSize);
+                {
+                    const CenterCheck center =
+                        centerOffset(result.detections[selected->index].box, result.frameSize, angle);
                     info[QStringLiteral("center_offset")] =
                         QJsonObject{{QStringLiteral("dx"), std::round(center.dx * 1000) / 1000},
                                     {QStringLiteral("dy"), std::round(center.dy * 1000) / 1000},
                                     {QStringLiteral("inside"), center.inside}};
-                    triggerCenter = center;
+                    if (angle == c.triggerAngle)
+                        triggerCenter = center;
+                    else if (!center.inside)
+                        sideOffCenter << QStringLiteral("%1 camera (x %2, y %3)")
+                                             .arg(angle, signedPercent(center.dx), signedPercent(center.dy));
                 }
                 if (objectCheckActive()) {
                     // every camera's crop, so a hand or other object seen from the side gets caught too
@@ -751,6 +779,10 @@ void Scanner::capture(const QString& reason, CaptureOutcome& outcome) {
                                                        "middle of the tray")
                                             .arg(signedPercent(triggerCenter->dx), signedPercent(triggerCenter->dy),
                                                  percent(c.centerTolerance))
+                                            .toStdString());
+        if (c.centerGateEnabled && c.centerAllCameras && !sideOffCenter.isEmpty())
+            throw std::invalid_argument(QStringLiteral("Fruit is off-center in the %1: move it to the middle of the tray")
+                                            .arg(sideOffCenter.join(QStringLiteral(" and ")))
                                             .toStdString());
         outcome.croppedAngles = static_cast<int>(crops.size());
         outcome.fullScan = crops.size() == 3;

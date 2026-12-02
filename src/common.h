@@ -9,7 +9,9 @@
 
 #include <atomic>
 #include <chrono>
+#include <array>
 #include <condition_variable>
+#include <map>
 #include <mutex>
 #include <optional>
 #include <utility>
@@ -108,6 +110,18 @@ struct Config {
     double centerHoldSeconds = 1.5;  // time inside the zone before the countdown starts
     double centerTargetX = 0.5;      // target as a fraction of the frame, 0.5/0.5 = centre
     double centerTargetY = 0.5;
+    // The other cameras must see the fruit inside their own target zone too.
+    bool centerAllCameras = true;
+    double centerSideTolerance = 0.15;                        // zone half-size for the other cameras
+    std::map<QString, std::array<double, 2>> centerTargets;  // other cameras' target points (default 0.5, 0.5)
+    std::array<double, 2> centerTargetFor(const QString& angle) const {
+        if (angle.isEmpty() || angle == triggerAngle) return {centerTargetX, centerTargetY};
+        const auto it = centerTargets.find(angle);
+        return it != centerTargets.end() ? it->second : std::array<double, 2>{0.5, 0.5};
+    }
+    double centerToleranceFor(const QString& angle) const {
+        return angle.isEmpty() || angle == triggerAngle ? centerTolerance : centerSideTolerance;
+    }
 
     // object check: only real pears/avocados get scanned. other fruit -> "not supported yet",
     // anything else -> "unknown item"

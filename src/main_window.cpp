@@ -186,12 +186,31 @@ static void drawCenterOverlay(QPainter& painter, const QRect& image, const Cente
     painter.restore();
 }
 
+// target zone + crosshair for one of the other cameras (dashed box, same as the trigger camera)
+static void drawZone(QPainter& painter, const QRect& image, const QString& angle) {
+    const Config& c = config();
+    if (image.isEmpty()) return;
+    const auto t = c.centerTargetFor(angle);
+    const double tol = c.centerToleranceFor(angle);
+    const QPointF target(image.left() + t[0] * image.width(), image.top() + t[1] * image.height());
+    painter.save();
+    painter.setBrush(Qt::NoBrush);
+    painter.setPen(QPen(QColor(255, 255, 255, 200), 2, Qt::DashLine));
+    painter.drawRect(QRectF(target.x() - tol * image.width(), target.y() - tol * image.height(),
+                            2 * tol * image.width(), 2 * tol * image.height()));
+    painter.setPen(QPen(QColor(255, 255, 255, 220), 2));
+    painter.drawLine(target + QPointF(-10, 0), target + QPointF(10, 0));
+    painter.drawLine(target + QPointF(0, -10), target + QPointF(0, 10));
+    painter.restore();
+}
+
 // all-cameras check overlay on the other cameras' live views
 static void drawViewOverlay(QPainter& painter, const QRect& image, const CameraView& view, const QString& expected) {
     if (image.isEmpty()) return;
     painter.save();
     const bool agrees = view.seen && (expected.isEmpty() || view.label == expected);
-    const QColor color = agrees ? QColor(0x43, 0xa0, 0x47) : QColor(0xe5, 0x39, 0x35);
+    const bool centered = !view.seen || !config().centerGateEnabled || !config().centerAllCameras || view.center.inside;
+    const QColor color = agrees && centered ? QColor(0x43, 0xa0, 0x47) : QColor(0xe5, 0x39, 0x35);
     if (view.seen && view.frameSize.width > 0 && view.frameSize.height > 0) {
         const double sx = static_cast<double>(image.width()) / view.frameSize.width;
         const double sy = static_cast<double>(image.height()) / view.frameSize.height;
@@ -201,8 +220,12 @@ static void drawViewOverlay(QPainter& painter, const QRect& image, const CameraV
                                 (view.box[2] - view.box[0]) * sx, (view.box[3] - view.box[1]) * sy));
     }
     const QString text = !view.seen ? QStringLiteral("No fruit seen by this camera")
-                         : agrees   ? QStringLiteral("%1 %2").arg(view.label.toUpper(), percent(view.confidence))
-                                    : QStringLiteral("Sees %1, not %2").arg(view.label, expected);
+                         : !agrees  ? QStringLiteral("Sees %1, not %2").arg(view.label, expected)
+                         : !centered
+                             ? QStringLiteral("Off-center here  (x %1%, y %2%)")
+                                   .arg(static_cast<int>(std::lround(view.center.dx * 100)))
+                                   .arg(static_cast<int>(std::lround(view.center.dy * 100)))
+                             : QStringLiteral("%1 %2").arg(view.label.toUpper(), percent(view.confidence));
     const QFontMetrics fm = painter.fontMetrics();
     const int tw = std::min(image.width() - 20, fm.horizontalAdvance(text) + 24);
     const QRect banner(image.center().x() - tw / 2, image.bottom() - 40, tw, 28);
@@ -234,6 +257,7 @@ void PreviewWidget::paintEvent(QPaintEvent*) {
             drawFitted(painter, tile.crop, QRect(r.left() + half + 4, r.top(), half, r.height()));
         } else {
             const QRect drawn = drawFitted(painter, tile.frame, r);
+            if (!tile.zoneAngle.isEmpty()) drawZone(painter, drawn, tile.zoneAngle);
             if (tile.center) drawCenterOverlay(painter, drawn, *tile.center, tile.object);
             else if (tile.view) drawViewOverlay(painter, drawn, *tile.view, tile.viewLabel);
         }
@@ -711,6 +735,8 @@ void MainWindow::tickCalibration() {
                     t.object = scanner_.objectVerdict();
                 }
             }
+            if (c.centerGateEnabled && c.centerAllCameras && !t.frame.empty() && angle != c.triggerAngle)
+                t.zoneAngle = angle;
             if (c.allCamerasCheck && !t.frame.empty() && !t.center && !scanner_.busy()) {
                 const CamerasCheck cams = scanner_.camerasCheck();
                 const auto view = cams.views.find(angle);
@@ -740,7 +766,10 @@ void MainWindow::tickCalibration() {
         const auto object = scanner_.objectVerdict();
         state = QStringLiteral("NOT SCANNED · ") + (object ? object->describe() : state);
     }
-    if (state == QLatin1String("OFF_CENTER") || state == QLatin1String("CENTERING")) {
+    const CamerasCheck sideCams = scanner_.camerasCheck();
+    if (state == QLatin1String("OFF_CENTER") && sideCams.valid && sideCams.offCenter) {
+        state = QStringLiteral("OFF CENTER · fruit ") + sideCams.problem;
+    } else if (state == QLatin1String("OFF_CENTER") || state == QLatin1String("CENTERING")) {
         const CenterCheck center = scanner_.centerCheck();
         state = state == QLatin1String("OFF_CENTER")
                     ? QStringLiteral("OFF CENTER · move the fruit to the middle (x %1%, y %2%; limit ±%3)")

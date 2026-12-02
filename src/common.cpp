@@ -236,6 +236,15 @@ void loadConfig() {
         c.centerTargetX = std::clamp(target.at(0).toDouble(c.centerTargetX), 0.0, 1.0);
         c.centerTargetY = std::clamp(target.at(1).toDouble(c.centerTargetY), 0.0, 1.0);
     }
+    c.centerAllCameras = boolean("CENTER_ALL_CAMERAS", c.centerAllCameras);
+    c.centerSideTolerance = std::clamp(num("CENTER_SIDE_TOLERANCE", c.centerSideTolerance), 0.01, 0.5);
+    const QJsonObject targets = json.value(QStringLiteral("CENTER_TARGETS")).toObject();
+    for (auto it = targets.begin(); it != targets.end(); ++it) {
+        const QJsonArray xy = it.value().toArray();
+        if (xy.size() == 2)
+            c.centerTargets[it.key()] = {std::clamp(xy.at(0).toDouble(0.5), 0.0, 1.0),
+                                         std::clamp(xy.at(1).toDouble(0.5), 0.0, 1.0)};
+    }
 }
 
 namespace {

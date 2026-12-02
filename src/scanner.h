@@ -60,7 +60,8 @@ struct CenterCheck {
     double holdLeft = 0;     // secs left to hold
     double at = 0;           // when it was checked (monotonic)
 };
-CenterCheck centerOffset(const Box& box, const cv::Size& frameSize);
+// angle empty = the trigger camera; other cameras use their own target and CENTER_SIDE_TOLERANCE
+CenterCheck centerOffset(const Box& box, const cv::Size& frameSize, const QString& angle = QString());
 
 // all-cameras check: what yolo saw on the other cameras while the trigger cam had
 // the fruit in the zone
@@ -70,11 +71,13 @@ struct CameraView {
     double confidence = 0;
     Box box{};
     cv::Size frameSize;
+    CenterCheck center;  // where the fruit sits in this camera's own target zone
 };
 struct CamerasCheck {
     bool valid = false;  // there is a recent check
     bool ok = false;     // all cameras see it and agree on the fruit
     QString problem;     // reason, for the screens + log
+    bool offCenter = false;  // only problem: a camera sees the fruit outside its own zone
     QString label;       // trigger camera's fruit
     std::map<QString, CameraView> views;  // other cameras only
     double at = 0;

@@ -47,6 +47,11 @@
   "CENTER_HOLD_SECONDS": 1.5,
   "CENTER_TARGET": [0.5, 0.5],
 
+  "_help_center_all_cameras": "Center alignment on the other cameras too. CENTER_ALL_CAMERAS: true = the left and right cameras must also see the fruit inside their own target zone (dashed box with a crosshair on their calibration tiles) before the countdown, and a capture where a side camera sees it off-center is refused (false = only the trigger camera is checked). CENTER_SIDE_TOLERANCE: zone half-size for the other cameras, fraction of the frame (default 0.15). CENTER_TARGETS: each other camera's target point [x, y] (0.5, 0.5 = middle of that camera's picture). Side cameras look at the tray at an angle, so put a fruit on the tray's center mark, read where its box sits on each side tile ('Off-center here (x +20%, y -5%)' means add 0.20 to x and subtract 0.05 from y) and set that camera's point here.",
+  "CENTER_ALL_CAMERAS": true,
+  "CENTER_SIDE_TOLERANCE": 0.15,
+  "CENTER_TARGETS": {"left": [0.5, 0.5], "right": [0.5, 0.5]},
+
   "_help_object_check": "Object check (folder smartshelf_object_check next to the app): only real avocados and pears are scanned. Anything else on the tray shows 'Unknown item' (people, hands, legs, devices...) or 'This fruit isn't supported yet' (apple, orange, lime...), and nothing is captured, graded or uploaded. OBJECT_CHECK_ENABLED: false = scan every YOLO detection (old behaviour). OBJECT_MIN_SIMILARITY: how close (0-1) the fruit must look to SmartShelf's own avocado / pear photos (default 0.84; lower it a little if real fruit is refused, raise it if other fruit gets through). OBJECT_UNKNOWN_PROBABILITY: 'not a fruit' probability that blocks a scan (default 0.5). OBJECT_OTHER_FRUIT_PROBABILITY / OBJECT_SURE_SIMILARITY: an object that clearly looks like another fruit (default 0.8) is blocked unless it is at least this close to our photos (default 0.92). OBJECT_RECHECK_SECONDS: how often a blocked object is checked again (default 1).",
   "OBJECT_CHECK_ENABLED": true,
   "OBJECT_MIN_SIMILARITY": 0.84,

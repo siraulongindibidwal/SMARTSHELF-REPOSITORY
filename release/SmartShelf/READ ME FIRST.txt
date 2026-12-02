@@ -148,6 +148,17 @@ Mini PC from the last ~8 years).
   each camera tile shows a green box (ok) or a red banner (the problem).
   Turn it off with "ALL_CAMERAS_CHECK": false.
 
+* EVERY CAMERA CHECKS THAT THE FRUIT IS CENTERED. The left and right camera
+  tiles now show their own dashed target box with a crosshair. If a side
+  camera sees the fruit outside its box, the countdown waits and the
+  customer is asked to move the fruit to the center.
+  SET THE SIDE TARGETS ONCE: put a fruit on the tray's center mark and look
+  at the left and right tiles. If a tile says "Off-center here (x +20%,
+  y -5%)", open smartshelf_config.json and change that camera in
+  "CENTER_TARGETS", e.g. "left": [0.70, 0.45] (0.5 + 0.20, 0.5 - 0.05).
+  Restart the app and check the tile turns green. Turn it off with
+  "CENTER_ALL_CAMERAS": false.
+
 * THE SGP40's RED LED IS REMOVED FROM THE PHOTOS. A small bright red dot on
   the fruit is painted over before the photo is sent, so it is not read as
   a blemish. Covering the LED with a piece of tape is still the best fix.
@@ -169,7 +180,7 @@ Mini PC from the last ~8 years).
 
 To update an existing C:\SmartShelf folder instead of copying everything:
 close SmartShelf, copy SmartShelf.exe over, and add the ALL_CAMERAS_*,
-*LED* and GAS_* settings from this package's smartshelf_config.json to yours (if they
+*LED*, GAS_* and CENTER_* settings from this package's smartshelf_config.json to yours (if they
 are missing, the defaults are used).
 
 

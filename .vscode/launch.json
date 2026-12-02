@@ -1,0 +1,28 @@
+{
+  // F5 builds, then starts SmartShelf under the Visual Studio debugger
+  // (needs the "C/C++" extension, ms-vscode.cpptools).
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "SmartShelf",
+      "type": "cppvsdbg",
+      "request": "launch",
+      "program": "${workspaceFolder}/build/Release/SmartShelf.exe",
+      "cwd": "${workspaceFolder}/build/Release",
+      "console": "externalTerminal",
+      "preLaunchTask": "SmartShelf: Build",
+      "logging": { "moduleLoad": false }
+    },
+    {
+      "name": "SmartShelf --check-sensors",
+      "type": "cppvsdbg",
+      "request": "launch",
+      "program": "${workspaceFolder}/build/Release/SmartShelf.exe",
+      "args": ["--check-sensors"],
+      "cwd": "${workspaceFolder}/build/Release",
+      "console": "integratedTerminal",
+      "preLaunchTask": "SmartShelf: Build",
+      "logging": { "moduleLoad": false }
+    }
+  ]
+}

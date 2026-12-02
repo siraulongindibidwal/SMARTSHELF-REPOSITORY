@@ -1,0 +1,154 @@
+SMARTSHELF FOR THE MINI PC
+==========================
+
+This folder has everything SmartShelf needs. You do NOT need to install
+Python, Qt, OpenCV, OpenVINO or Visual Studio on the Mini PC.
+
+The device publish token is NOT in this folder. Get smartshelf_publish_token.txt
+from the team and put it at SmartShelf\smartshelf_publish_token.txt. Without it scans are
+saved on the PC but not published to the website. Never commit it to Git.
+
+
+1. SET UP (once)
+----------------
+a. Copy this whole folder to the Mini PC, for example to C:\SmartShelf.
+   Use a short path without special characters.
+b. Close the old Python SmartShelf app. Both apps use the same cameras and
+   serial port, so only one can run at a time.
+c. Plug in the three cameras and the ESP32 (SGP40).
+d. Double-click "Check sensors.bat". Within about 20 seconds the SGP40 should
+   show "sgp40_state":"READY". Close the window when you have seen it.
+
+
+2. RUN
+------
+Double-click "Start SmartShelf.bat".
+
+The app opens on the CALIBRATION screen. Wait for the system-check tiles
+along the top:
+
+    Cameras        green = all three cameras live
+    YOLO model     green = AVOCADO, PEAR loaded
+    SGP40 sensor   green = READY
+    Modal server   green = reachable (the first check can take ~1 minute
+                   while the server wakes up)
+    Publish token  green = found
+
+Then check each camera tile:
+    * "left", "middle" and "right" must each show the matching camera.
+    * If two are swapped, close the app, open
+      SmartShelf\smartshelf_config.json in Notepad and swap the numbers in
+      "CAMERA_INDICES". Keep the names left / middle / right.
+
+Press "Start customer mode" (orange button). The screen goes full screen and
+guides the customer one step at a time:
+
+    Place your fruit -> Hold still -> Scanning your fruit ->
+    You may now remove the fruit -> Scan this QR code to view your result
+
+If a camera misses the fruit, the scanner tries again by itself (up to 3
+times) while the fruit stays on the tray.
+
+Two buttons sit at the top right of every customer screen:
+
+    Calibration  back to the calibration screen (cameras, sensor,
+                 thresholds, maintenance buttons)
+    Refresh      hard refresh: SmartShelf closes and starts again
+                 (cameras, sensor, model and screens all reset), then
+                 returns to customer mode by itself after ~10 seconds.
+                 Use it if a screen ever seems stuck.
+
+Holding the SmartShelf logo (top left) for 3 seconds, or Esc on a
+keyboard, also returns to the calibration screen.
+
+
+3. SENDING SCANS TO THE WEBSITE
+-------------------------------
+Each full scan (all three cameras plus an SGP40 reading) is uploaded to the
+Modal server, graded and published to the website's Live Prediction page.
+The customer's QR code appears once their result is published. That usually
+takes under a minute, or about 70 seconds if the server was asleep.
+
+Scans are NOT sent when:
+    * fewer than three cameras worked. The scan is sent as a visual preview
+      only and is not published.
+    (If the SGP40 has no fresh reading, the scan is still sent, with a gas
+    value of 0, and metadata.json shows "sent_as_zero": true. To hold such
+    scans back instead, set "SGP_MISSING_AS_ZERO": false in the config.)
+    * there is no internet. The scan waits and is sent automatically later.
+      Nothing is lost, even if the app is closed.
+
+
+4. START AUTOMATICALLY WHEN THE MINI PC TURNS ON (optional)
+-----------------------------------------------------------
+Double-click "Enable start on boot.bat". To undo it, double-click
+"Disable start on boot.bat".
+To skip the calibration screen and go straight to customer mode, set
+"START_IN_CUSTOMER_MODE": true in SmartShelf\smartshelf_config.json.
+
+
+5. SGP40 SENSOR (ESP32) FIRMWARE
+-------------------------------
+SmartShelf needs the ESP32 to print lines like:
+
+    WARMUP:31250                       (first 10 s after power-on)
+    BASELINE:31244.5                   (after a further ~10 s of silence)
+    DELTA:12.0 RAW:31232 BASE:31244.0  (every half second from then on)
+
+The right sketch is in this package: firmware\esp32_sgp40_delta\esp32_sgp40_delta.ino
+
+On the calibration screen, the "SGP40 sensor" tile shows what the USB port is
+saying while it searches:
+    * "says: DELTA:..." or "says: WARMUP:..."  -> correct firmware; READY soon.
+    * "not SmartShelf firmware: [unlabeled] Raw Signal: ..."  -> the ESP32 has
+      the old data-logger sketch. Flash esp32_sgp40_delta.ino (below).
+    * "no data (check USB CDC On Boot / firmware)"  -> nothing arrives over USB.
+
+To flash it (Arduino IDE, on any PC):
+    a. Install the "Adafruit SGP40" library (Library Manager).
+    b. Board: your ESP32-S3 board. Tools -> USB CDC On Boot -> Enabled
+       (otherwise the ESP32 prints to its pins, not to the USB cable).
+    c. Open esp32_sgp40_delta.ino, Upload, then close the Serial Monitor.
+    d. Keep the shelf EMPTY for the first ~20 s after power-on: that is when
+       it measures clean air (the baseline). DELTA then rises with ethanol.
+
+Until the SGP40 is READY, scans are sent with a gas value of 0 (the tile
+shows "sending 0"), so customers still get a result. Fix the sensor for
+accurate freshness grading.
+
+
+6. IF SOMETHING GOES WRONG
+--------------------------
+* "Check runtime.bat" tests that the AI runtime works on this PC. It should
+  end with "PASS".
+* Errors are saved in SmartShelf\errors\smartshelf_error.log.
+* The running log is SmartShelf\logs\smartshelf.log.
+* Every scan is saved in SmartShelf\captures\<date_time_id>\ with its photos
+  and metadata.json, which includes the upload state.
+* "Retry uploads" on the calibration screen resends failed scans.
+* If the website never updates: open the newest folder in SmartShelf\captures
+  and look at metadata.json. Under "angles", each camera that failed has an
+  "error". "gas_ticks": null means the SGP40 was not READY (see section 5).
+* "Keep your fruit in the middle - Not every camera can see it yet" that
+  never goes away: one camera is pointed away from the tray or is blocked.
+  On the calibration screen the tile with the red banner ("No fruit seen by
+  this camera") is the one to fix.
+
+
+7. WHAT'S NEW (3 Dec 2026)
+--------------------------
+* All three cameras must see the fruit. Before the countdown, YOLO also
+  checks the left and right cameras. If one of them can't see a fruit, or
+  the cameras disagree on which fruit it is, the countdown waits and the
+  customer is asked to keep the fruit in the middle. Turn it off with
+  "ALL_CAMERAS_CHECK": false.
+* The red LED on the SGP40 board is removed from the photos. A small bright
+  red dot on the fruit is painted over before the photo is sent, so it is
+  not read as a blemish. Covering the LED with a piece of tape is still the
+  best fix. Turn it off with "REMOVE_LED_SPOTS": false.
+* "Spoiled" is now "Damaged". A Damaged fruit shows either
+  "Damaged: consume right away" (it has damaged spots: cut them away and eat
+  the rest today) or "Not good for consumption" (clearly spoiled).
+
+Requirements: Windows 10 or 11, 64-bit. Intel or AMD CPU with AVX2 (any
+Mini PC from the last ~8 years).

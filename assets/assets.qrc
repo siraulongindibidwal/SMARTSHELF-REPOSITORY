@@ -1,0 +1,9 @@
+<!DOCTYPE RCC>
+<RCC version="1.0">
+    <qresource prefix="/assets">
+        <file>logo-mark.png</file>
+        <file>live-prediction.png</file>
+        <file>live-prediction-avocado.png</file>
+        <file>live-prediction-pear.png</file>
+    </qresource>
+</RCC>

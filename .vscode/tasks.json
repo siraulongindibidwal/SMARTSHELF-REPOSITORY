@@ -1,0 +1,58 @@
+{
+  // Ctrl+Shift+B builds. Terminal > Run Task... for the others.
+  "version": "2.0.0",
+  "options": {
+    "env": {
+      "CMAKE_EXE": "C:/Program Files (x86)/Microsoft Visual Studio/18/BuildTools/Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/bin/cmake.exe"
+    }
+  },
+  "tasks": [
+    {
+      "label": "SmartShelf: Build",
+      "type": "process",
+      "command": "powershell",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command",
+               "& $env:CMAKE_EXE --preset vs2026; if ($LASTEXITCODE) { exit 1 }; & $env:CMAKE_EXE --build --preset release --parallel"],
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": "$msCompile",
+      "presentation": { "reveal": "always", "clear": true }
+    },
+    {
+      "label": "SmartShelf: Run",
+      "type": "process",
+      "command": "${workspaceFolder}/build/Release/SmartShelf.exe",
+      "options": { "cwd": "${workspaceFolder}/build/Release" },
+      "dependsOn": "SmartShelf: Build",
+      "problemMatcher": []
+    },
+    {
+      "label": "SmartShelf: Check runtime",
+      "type": "process",
+      "command": "${workspaceFolder}/build/Release/SmartShelf.exe",
+      "args": ["--check-runtime"],
+      "dependsOn": "SmartShelf: Build",
+      "problemMatcher": []
+    },
+    {
+      "label": "SmartShelf: Check sensors",
+      "type": "process",
+      "command": "${workspaceFolder}/build/Release/SmartShelf.exe",
+      "args": ["--check-sensors"],
+      "problemMatcher": []
+    },
+    {
+      "label": "SmartShelf: Download SDKs + full build (first time)",
+      "type": "process",
+      "command": "powershell",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/build.ps1", "-FetchDeps"],
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "SmartShelf: Clean",
+      "type": "process",
+      "command": "powershell",
+      "args": ["-NoProfile", "-Command", "Remove-Item -Recurse -Force '${workspaceFolder}/build' -ErrorAction SilentlyContinue"],
+      "problemMatcher": []
+    }
+  ]
+}

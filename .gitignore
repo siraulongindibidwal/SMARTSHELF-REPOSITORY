@@ -1,0 +1,30 @@
+# secrets
+smartshelf_publish_token.txt
+.env
+.env.*
+
+# build output
+build/
+third_party/
+out/
+*.pdb
+*.ilk
+__pycache__/
+*.pyc
+
+# written by the app while running
+cache.json
+smartshelf.lock
+captures/
+logs/
+errors/
+
+# archives
+*.zip
+*.rar
+
+# editor / OS
+.vs/
+.idea/
+.DS_Store
+Thumbs.db

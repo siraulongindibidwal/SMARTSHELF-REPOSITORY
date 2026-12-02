@@ -1,0 +1,29 @@
+{
+  "version": 6,
+  "configurePresets": [
+    {
+      "name": "vs2026",
+      "displayName": "VS 2026 x64 (SDKs in C:/SmartShelfSDK)",
+      "generator": "Visual Studio 18 2026",
+      "architecture": "x64",
+      "binaryDir": "${sourceDir}/build",
+      "cacheVariables": {
+        "CMAKE_PREFIX_PATH": "C:/SmartShelfSDK/Qt/6.8.3/msvc2022_64",
+        "OpenCV_DIR": "C:/SmartShelfSDK/opencv/build",
+        "OpenCV_ARCH": "x64",
+        "OpenCV_RUNTIME": "vc16",
+        "OpenVINO_DIR": "C:/SmartShelfSDK/openvino_toolkit_windows_2025.2.0.19140.c01cd93e24d_x86_64/runtime/cmake",
+        "OPENVINO_BIN_DIR": "C:/SmartShelfSDK/openvino_toolkit_windows_2025.2.0.19140.c01cd93e24d_x86_64/runtime/bin/intel64/Release",
+        "OPENVINO_TBB_DIR": "C:/SmartShelfSDK/openvino_toolkit_windows_2025.2.0.19140.c01cd93e24d_x86_64/runtime/3rdparty/tbb/bin"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "release",
+      "displayName": "Release",
+      "configurePreset": "vs2026",
+      "configuration": "Release"
+    }
+  ]
+}

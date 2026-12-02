@@ -91,6 +91,9 @@ QJsonObject GasSnapshot::toJson() const {
     return {{QStringLiteral("readings"), r},
             {QStringLiteral("delta_peak"), deltaPeak ? QJsonValue(*deltaPeak) : QJsonValue()},
             {QStringLiteral("delta_age_s"), deltaAgeS ? QJsonValue(*deltaAgeS) : QJsonValue()},
+            {QStringLiteral("delta_raw_peak"), deltaRawPeak ? QJsonValue(*deltaRawPeak) : QJsonValue()},
+            {QStringLiteral("delta_samples"), deltaSamples},
+            {QStringLiteral("disturbed"), disturbed},
             {QStringLiteral("sgp40_port"), sgp40Port.isEmpty() ? QJsonValue() : QJsonValue(sgp40Port)},
             {QStringLiteral("sgp40_state"), sgp40State},
             {QStringLiteral("port_status"), status},
@@ -342,15 +345,50 @@ GasSnapshot GasMonitor::snapshot() {
     while (!samples_.empty() && samples_.front().stamp < cutoff) samples_.pop_front();
     GasSnapshot s;
     std::optional<double> newest;
+    std::vector<double> deltas;
     for (const Sample& sample : samples_) {
         for (const auto& [k, v] : sample.readings) s.readings[k] = v;
         const auto delta = sample.readings.find(QStringLiteral("DELTA"));
         if (delta != sample.readings.end() && (!c.sgpAutoDetect || sample.port == sgpPort_)) {
-            s.deltaPeak = s.deltaPeak ? std::max(*s.deltaPeak, delta->second) : delta->second;
+            deltas.push_back(delta->second);
             newest = sample.stamp;
         }
     }
     if (newest) s.deltaAgeS = std::round((now - *newest) * 100) / 100;
+    s.deltaSamples = static_cast<int>(deltas.size());
+    if (!deltas.empty()) {
+        s.deltaRawPeak = *std::max_element(deltas.begin(), deltas.end());
+        // Rolling median: a hand or a puff of sanitizer next to the sensor lasts a second or two,
+        // ethanol from the fruit stays. Fewer samples than the width: one median of all of them.
+        const size_t width = std::min<size_t>(static_cast<size_t>(std::max(1, c.gasSpikeSamples)), deltas.size());
+        std::vector<double> filtered;
+        for (size_t end = width; end <= deltas.size(); ++end) {
+            std::vector<double> part(deltas.begin() + static_cast<std::ptrdiff_t>(end - width),
+                                     deltas.begin() + static_cast<std::ptrdiff_t>(end));
+            std::nth_element(part.begin(), part.begin() + static_cast<std::ptrdiff_t>(width / 2), part.end());
+            filtered.push_back(part[width / 2]);
+        }
+        // Readings far above anything a fruit gives: only count what came after the air cleared.
+        size_t start = 0;
+        if (c.gasMaxTicks > 0) {
+            for (size_t i = 0; i < filtered.size(); ++i)
+                if (filtered[i] > c.gasMaxTicks) {
+                    s.disturbed = true;
+                    start = i + 1;
+                }
+        }
+        s.settled = !s.disturbed || filtered.size() - start >= width;
+        if (!s.disturbed) {
+            s.deltaPeak = *std::max_element(filtered.begin(), filtered.end());
+        } else if (s.settled) {
+            // the fading tail of a sanitizer puff can stay above the "strong" band for a few
+            // seconds: take the lowest of the latest values, which still holds the fruit's own level
+            s.deltaPeak = *std::min_element(filtered.end() - static_cast<std::ptrdiff_t>(width), filtered.end());
+        } else {
+            // still disturbed: send the high value, the server ignores it and grades on the photos
+            s.deltaPeak = *std::max_element(filtered.begin(), filtered.end());
+        }
+    }
     s.sgp40Port = sgpPort_;
     s.sgp40State = sgpPort_.isEmpty() ? QStringLiteral("SEARCHING")
                                       : state_.value(sgpPort_, QStringLiteral("CONNECTING"));

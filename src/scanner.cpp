@@ -453,7 +453,21 @@ void Scanner::capture(const QString& reason, CaptureOutcome& outcome) {
     if (snapshots.empty()) throw std::invalid_argument("No camera is currently providing a fresh frame");
     validateTimestamps(snapshots, monotonic());
     gate_.latch();
-    const GasSnapshot sensors = gas_.snapshot();
+    GasSnapshot sensors = gas_.snapshot();
+    // Air disturbed right at the sensor (hands, sanitizer, breath): give it a few seconds to clear
+    // so the reading comes from the fruit. The photos are already taken.
+    double airWaitS = 0;
+    if (sensors.disturbed && !sensors.settled && c.gasSettleSeconds > 0) {
+        terminalStatus(QStringLiteral("SENSOR"),
+                       QStringLiteral("DELTA %1 is above %2 (air disturbed near the sensor); waiting up to %3s")
+                           .arg(pyFloat(sensors.deltaRawPeak.value_or(0)), pyFloat(c.gasMaxTicks), pyFloat(c.gasSettleSeconds)));
+        while (airWaitS < c.gasSettleSeconds && !stop_.isSet()) {
+            stop_.wait(0.5);
+            airWaitS += 0.5;
+            sensors = gas_.snapshot();
+            if (!sensors.disturbed || sensors.settled) break;
+        }
+    }
     std::optional<double> gas = sensors.deltaPeak;  // nullopt if no fresh reading (0.0 is valid)
     // no fresh SGP40 reading -> send 0 (SGP_MISSING_AS_ZERO) so it still gets graded and
     // published. saved as sensor.sent_as_zero in metadata.json
@@ -492,7 +506,14 @@ void Scanner::capture(const QString& reason, CaptureOutcome& outcome) {
                      {QStringLiteral("state"), sensors.sgp40State},
                      {QStringLiteral("port"), sensors.sgp40Port.isEmpty() ? QJsonValue() : QJsonValue(sensors.sgp40Port)},
                      {QStringLiteral("window_s"), c.gasWindowSeconds},
-                     {QStringLiteral("sent_as_zero"), gasSentAsZero}}},
+                     {QStringLiteral("sent_as_zero"), gasSentAsZero},
+                     {QStringLiteral("delta_raw_peak"), sensors.deltaRawPeak ? QJsonValue(*sensors.deltaRawPeak) : QJsonValue()},
+                     {QStringLiteral("delta_samples"), sensors.deltaSamples},
+                     {QStringLiteral("spike_filter_samples"), c.gasSpikeSamples},
+                     {QStringLiteral("max_ticks"), c.gasMaxTicks},
+                     {QStringLiteral("air_disturbed"), sensors.disturbed},
+                     {QStringLiteral("air_settled"), sensors.settled},
+                     {QStringLiteral("air_wait_s"), airWaitS}}},
         {QStringLiteral("sensors"), sensors.toJson()},
         {QStringLiteral("status"), QStringLiteral("processing")},
         {QStringLiteral("label"), QJsonValue()},

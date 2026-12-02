@@ -384,6 +384,18 @@ The SGP40 board's red LED can light up a spot on the fruit, which PatchCore may 
 
 Matching spots are widened by a few pixels and filled in from the surrounding skin (`cv::inpaint`, Telea). The count is saved per angle as `led_pixels_removed`, and `SmartShelf.exe --analyze <image>` prints it. Tested on 42 For Testing frames: a fake LED drawn on each was removed in all 42; on the untouched frames only one was changed, and that one had the real LED under the fruit. Taping over the LED is still the most reliable fix.
 
+### 6.13 Gas spike protection
+
+DELTA readings of 1,000–2,300+ ticks show up now and then (2,339 on 2 Dec). A fruit gives about 150–650, so these come from the air right at the sensor: hand sanitizer or lotion on the customer's hand, breath, cleaning spray. The app used to send the highest DELTA of the last `GAS_WINDOW_SECONDS`, which is exactly when the hand placed the fruit, and any value of 150 or more grades the fruit as Damaged (not consumable).
+
+Now:
+
+1. **Rolling median** of `GAS_SPIKE_FILTER_SAMPLES` (3) readings: a spike of 1–2 s is dropped.
+2. **Disturbed air**: a smoothed DELTA above `GAS_MAX_TICKS` (800). The capture (photos already taken) waits up to `GAS_SETTLE_SECONDS` (6) for 3 clean readings, then uses the lowest of the latest readings, since the fading tail of a sanitizer puff can stay above 150 for a while.
+3. **Server safety net**: `serve.py` ignores any reading above 800 ticks (`ETHANOL_MAX_TICKS`), grades the fruit on the photos only, and saves `ethanol_ignored: {ticks, limit, reason}` with the scan.
+
+`metadata.json` → `sensor` records `delta_raw_peak`, `delta_samples`, `air_disturbed`, `air_settled` and `air_wait_s`. A spike below 800 that lasts several seconds still counts. Keeping hands, sanitizer and spray away from the sensor, or mounting the sensor where hands don't reach, is the real fix.
+
 ## 7. How the Python code maps to C++
 
 | Python | C++ |

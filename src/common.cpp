@@ -187,6 +187,9 @@ void loadConfig() {
     c.mqSerialPort = (mqEnv.isEmpty() ? str("MQ_SERIAL_PORT", QString()) : mqEnv).trimmed().toUpper();
     c.esp32Baudrate = integer("ESP32_BAUDRATE", c.esp32Baudrate);
     c.gasWindowSeconds = num("GAS_WINDOW_SECONDS", c.gasWindowSeconds);
+    c.gasSpikeSamples = std::clamp(integer("GAS_SPIKE_FILTER_SAMPLES", c.gasSpikeSamples), 1, 9);
+    c.gasMaxTicks = std::max(0.0, num("GAS_MAX_TICKS", c.gasMaxTicks));
+    c.gasSettleSeconds = std::clamp(num("GAS_SETTLE_SECONDS", c.gasSettleSeconds), 0.0, 30.0);
     c.modalWebUrl = str("MODAL_WEB_URL", QString());
     c.enableUpload = boolean("ENABLE_UPLOAD", c.enableUpload);
 

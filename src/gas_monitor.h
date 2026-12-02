@@ -23,7 +23,11 @@ Readings parseSensorLine(const QString& line);
 
 struct GasSnapshot {
     Readings readings;                  // latest value per key in the window
-    std::optional<double> deltaPeak;    // nullopt (not 0) if there's no fresh DELTA
+    std::optional<double> deltaPeak;    // nullopt (not 0) if there's no fresh DELTA, spike-filtered
+    std::optional<double> deltaRawPeak; // highest single DELTA in the window
+    int deltaSamples = 0;
+    bool disturbed = false;             // a filtered DELTA went over GAS_MAX_TICKS
+    bool settled = true;                // enough clean readings after the disturbance
     std::optional<double> deltaAgeS;
     QString sgp40Port;                  // empty if not found
     QString sgp40State;

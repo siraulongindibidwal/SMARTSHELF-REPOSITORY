@@ -158,9 +158,18 @@ Mini PC from the last ~8 years).
                                       the rest today)
       "Not good for consumption"     (clearly spoiled)
 
+* SPIKES IN THE GAS READING ARE IGNORED. Sanitizer or lotion on a hand,
+  breath or cleaning spray next to the SGP40 can push DELTA above 2,000 for
+  a moment, which used to mark even a fresh fruit as "Not good for
+  consumption". Short spikes are now filtered out, the app waits a few
+  seconds for disturbed air to clear, and readings above 800 are ignored by
+  the server (the fruit is graded on its photos). Keep sanitizer and spray
+  away from the sensor. Settings: GAS_SPIKE_FILTER_SAMPLES, GAS_MAX_TICKS,
+  GAS_SETTLE_SECONDS.
+
 To update an existing C:\SmartShelf folder instead of copying everything:
-close SmartShelf, copy SmartShelf.exe over, and add the ALL_CAMERAS_* and
-*LED* settings from this package's smartshelf_config.json to yours (if they
+close SmartShelf, copy SmartShelf.exe over, and add the ALL_CAMERAS_*,
+*LED* and GAS_* settings from this package's smartshelf_config.json to yours (if they
 are missing, the defaults are used).
 
 

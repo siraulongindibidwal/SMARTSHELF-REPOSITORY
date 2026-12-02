@@ -67,6 +67,9 @@ struct Config {
     QString mqSerialPort;
     int esp32Baudrate = 115200;
     double gasWindowSeconds = 10.0;
+    int gasSpikeSamples = 3;        // rolling median width over DELTA samples (1 = off)
+    double gasMaxTicks = 800.0;     // above this the air is disturbed (hands, sanitizer), not the fruit
+    double gasSettleSeconds = 6.0;  // how long a capture waits for disturbed air to clear
     QString modalWebUrl;
     bool enableUpload = true;
 

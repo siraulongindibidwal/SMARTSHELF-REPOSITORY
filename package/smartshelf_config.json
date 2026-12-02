@@ -20,6 +20,11 @@
   "ESP32_BAUDRATE": 115200,
   "GAS_WINDOW_SECONDS": 10,
 
+  "_help_gas_spikes": "Spike protection for the SGP40. Hands (sanitizer, lotion), breath or cleaning spray right next to the sensor can push DELTA to 1,000-2,000+ for a few seconds, far above what a fruit gives (~150-650). GAS_SPIKE_FILTER_SAMPLES: DELTA is smoothed with a rolling median over this many readings (about 1 per second), so a 1-2 s spike is dropped (default 3; 1 = off). GAS_MAX_TICKS: a smoothed DELTA above this means the air near the sensor was disturbed (default 800; 0 = off): the capture waits up to GAS_SETTLE_SECONDS (default 6) for clean readings and then uses the latest ones. If it never clears, the server ignores the reading and grades the fruit on the photos.",
+  "GAS_SPIKE_FILTER_SAMPLES": 3,
+  "GAS_MAX_TICKS": 800,
+  "GAS_SETTLE_SECONDS": 6,
+
   "_help_detection": "YOLO_CONFIDENCE_THRESHOLD: confidence (0-1) needed to start a scan, and to count the tray as occupied. CROP_CONFIDENCE_THRESHOLD: confidence needed to cut the fruit out of each camera. PRESENCE_CONFIDENCE: lowest score the trigger camera reports. TRIGGER_INTERVAL: seconds between fruit checks. CAPTURE_DELAY_SECONDS: 'Hold still' countdown. STABLE_CHECKS: checks in a row that must see the same fruit before scanning. ABSENT_CHECKS: checks in a row with no fruit before the next scan is allowed. The two sliders on the calibration screen change the first two live (until the app restarts).",
   "YOLO_CONFIDENCE_THRESHOLD": 0.5,
   "CROP_CONFIDENCE_THRESHOLD": 0.25,
